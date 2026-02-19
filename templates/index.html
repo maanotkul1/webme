@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lyric Animation Code Generator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎵 Lyric Animation Code Generator</h1>
+            <p class="subtitle">Upload audio MP3 + lirik → Dapatkan kode Python animasi dengan timing otomatis</p>
+        </header>
+
+        <main>
+            <form id="generateForm" class="form-card">
+                <div class="form-group">
+                    <label for="audio">Upload File Audio (MP3, WAV, M4A)</label>
+                    <input type="file" id="audio" name="audio" accept=".mp3,.wav,.m4a,.ogg,.flac" required>
+                    <span class="hint">Maksimal 50MB. Audio akan ditranscribe dengan faster-whisper.</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="lyrics">Lirik Lagu (satu baris per line)</label>
+                    <textarea id="lyrics" name="lyrics" rows="12" placeholder="Masukkan lirik lagu, pisahkan setiap baris dengan Enter...&#10;&#10;Contoh:&#10;Kupersembahkan lagu ini&#10;Untuk dirimu yang selalu ada&#10;Di hatiku selamanya" required></textarea>
+                    <span class="hint">Urutan baris harus sesuai dengan urutan di lagu.</span>
+                </div>
+
+                <div id="errorMsg" class="error-msg" style="display: none;"></div>
+                <div id="loadingMsg" class="loading-msg" style="display: none;">
+                    <span class="spinner"></span> Transcribing audio &amp; generating code... Mohon tunggu.
+                </div>
+
+                <button type="submit" id="submitBtn" class="btn-primary">
+                    Generate Kode Python
+                </button>
+            </form>
+
+            <div id="resultSection" class="result-card" style="display: none;">
+                <h2>Kode Python Hasil Generate</h2>
+                <p class="result-hint">Salin kode di bawah dan jalankan dengan: <code>python output.py</code></p>
+                <div class="code-wrapper">
+                    <pre><code id="outputCode"></code></pre>
+                    <button type="button" id="copyBtn" class="btn-secondary">Salin ke Clipboard</button>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Dibuat Oleh <a href="https://github.com/Xyress-11" target="_blank" style="text-decoration: none; color: white;">MaaDeveloper</a></p>
+        </footer>
+    </div>
+
+    <script>
+        const form = document.getElementById('generateForm');
+        const errorMsg = document.getElementById('errorMsg');
+        const loadingMsg = document.getElementById('loadingMsg');
+        const resultSection = document.getElementById('resultSection');
+        const outputCode = document.getElementById('outputCode');
+        const submitBtn = document.getElementById('submitBtn');
+        const copyBtn = document.getElementById('copyBtn');
+
+        function showError(msg) {
+            errorMsg.textContent = msg;
+            errorMsg.style.display = 'block';
+            loadingMsg.style.display = 'none';
+            submitBtn.disabled = false;
+        }
+
+        function hideError() {
+            errorMsg.style.display = 'none';
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideError();
+            resultSection.style.display = 'none';
+
+            const audioInput = document.getElementById('audio');
+            const lyricsInput = document.getElementById('lyrics');
+
+            if (!lyricsInput.value.trim()) {
+                showError('Lirik tidak boleh kosong');
+                return;
+            }
+
+            if (!audioInput.files.length) {
+                showError('File audio tidak dipilih');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('audio', audioInput.files[0]);
+            formData.append('lyrics', lyricsInput.value.trim());
+
+            submitBtn.disabled = true;
+            loadingMsg.style.display = 'flex';
+
+            try {
+                const res = await fetch('/generate', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    outputCode.textContent = data.code;
+                    loadingMsg.style.display = 'none';
+                    submitBtn.disabled = false;
+                    resultSection.style.display = 'block';
+                    resultSection.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                    showError(data.error || 'Terjadi kesalahan');
+                }
+            } catch (err) {
+                showError('Gagal menghubungi server: ' + err.message);
+            }
+        });
+
+        copyBtn.addEventListener('click', () => {
+            const code = outputCode.textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                copyBtn.textContent = '✓ Tersalin!';
+                setTimeout(() => { copyBtn.textContent = 'Salin ke Clipboard'; }, 2000);
+            });
+        });
+    </script>
+</body>
+</html>
